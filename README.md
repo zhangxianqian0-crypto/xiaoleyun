@@ -1,61 +1,70 @@
-# 小乐云工作台
+<div align="center">
 
-小乐云把制度查询、申请准备、单据查看和报告撰写放在同一个工作台里。用户可以直接提问，也可以从智能应用进入具体业务。
+<img src="logo.svg" width="72" alt="小乐云标志">
 
-![小乐云工作台首页](preview.png)
+# 小乐云
 
-## 功能
+从查询制度、填写申请到导出报告，在一个对话窗口里完成日常办公。
 
-- 对话中查询制度、核对材料、逐步填写申请，支持恢复历史任务和设置提醒。
-- 处理出差、报销、请假、用印、报价和优惠券申请。确认后保存在当前浏览器，**不会写入 OA**。
-- 登录后可通过只读接口查看本人的 OA 单据。资料检索按生效日期过滤，避免将归档条款用于申请。
-- 按月汇总报销金额并导出 PPTX。检测记录支持计算误差、生成初稿和打印为 PDF，初稿不可用于正式签发。
+[![CI](https://github.com/zhangxianqian0-crypto/xiaoleyun/actions/workflows/ci.yml/badge.svg)](https://github.com/zhangxianqian0-crypto/xiaoleyun/actions/workflows/ci.yml)
+![Python 3.12](https://img.shields.io/badge/Python-3.12-4b56d2)
+![Flask](https://img.shields.io/badge/Flask-3.1-27796e)
 
-## 运行
+**[在线体验](https://yunfan-review-v3.vercel.app/#chat)　·　[直接体验报告编辑器](https://yunfan-review-v3.vercel.app/#lab-demo)　·　[使用指南](docs/GUIDE.md)　·　[部署文档](docs/SETUP.md)**
 
-使用 Python 3.12。在仓库根目录执行以下命令。
+</div>
+
+![小乐云首页，左侧为任务导航，中间为常用申请、快捷入口和对话框](preview.png)
+
+## 先试这三件事
+
+| 想做什么 | 输入或点击 | 可以看到什么 |
+| --- | --- | --- |
+| 查制度 | “我想申请事假，怎么操作？” | 办理步骤、提前申请时间和制度出处 |
+| 准备申请 | “帮我办理出差申请” | 助手询问缺少的行程信息，填完后可核对草稿 |
+| 写检测报告 | 智能应用 → 智能报告撰写 | 选择设备、修改读数、计算误差、导出 PDF |
+
+访客体验请使用虚构资料。**确认保存只会在当前浏览器生成本地单据，不会向 OA 提交申请。**
+
+## 六个工作区
+
+| 工作区 | 可以做什么 |
+| --- | --- |
+| [对话](https://yunfan-review-v3.vercel.app/#chat) | 查询制度、继续最近的任务、设置提醒 |
+| [智能应用](https://yunfan-review-v3.vercel.app/#apps) | 准备出差、报销、请假、用印、报价和优惠券申请，分析费用，制作简报和报告 |
+| [我的单据](https://yunfan-review-v3.vercel.app/#forms) | 查看或撤回本地申请，登录后查看本人的只读 OA 记录 |
+| [资料库](https://yunfan-review-v3.vercel.app/#kb) | 搜索制度标题和正文，区分现行与归档资料 |
+| [技能](https://yunfan-review-v3.vercel.app/#skills) | 从常用任务进入对应功能 |
+| [连接器](https://yunfan-review-v3.vercel.app/#connections) | 检查模型、知识库和 OA 服务的连接状态 |
+
+![智能应用入口](docs/assets/apps.png)
+
+## 在线体验与本地运行
+
+| 使用方式 | 需要准备 | 适合场景 |
+| --- | --- | --- |
+| 在线工作台 | 浏览器 | 用访客身份体验对话和申请流程 |
+| 独立报告编辑器 | 下载项目，用浏览器打开 lab.html | 无需登录或配置模型，使用 3 类设备的 12 份样例 |
+| 自行部署 | Python 3.12 和独立的服务配置 | 对接自己的模型、知识库和只读 OA 接口 |
+
+以下命令可在 macOS 或 Linux 启动本地工作台。默认不包含线上凭据，联网功能需要[另行配置](docs/SETUP.md)。
 
 ```bash
-python3 -m venv .venv
+git clone https://github.com/zhangxianqian0-crypto/xiaoleyun.git
+cd xiaoleyun
+python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 python build_cloud.py
 python -m flask --app vercel.api.index:app run
 ```
 
-打开 [本地工作台](http://127.0.0.1:5000/#chat)。修改源文件后重新构建并重启服务。也可以单独打开 [检测报告工作台](lab.html) 查看本地录入和计算功能。
+打开 [本地首页](http://127.0.0.1:5000/#chat)。想了解数据如何流转，可查看[业务流程图](docs/FLOWS.md)和[隐私说明](PRIVACY.md)。
 
-## 服务配置
+## 项目文档
 
-仓库不包含线上账号、内部地址、数据库或密钥。未配置服务时，可以浏览界面、使用本地报告功能。在线问答、制度检索和员工单据需要独立配置服务与授权。截图展示了已连接的访客界面。
+[使用指南](docs/GUIDE.md) · [运行与部署](docs/SETUP.md) · [路线图](docs/ROADMAP.md) · [更新记录](CHANGELOG.md)
 
-| 服务端变量 | 用途 |
-| --- | --- |
-| YF_AUTH_HASH | 管理员高强度随机口令的 SHA-256 十六进制摘要，同时用于派生会话密钥，必须保密 |
-| YF_STAFF_ACCOUNTS | 工号到员工资料的 JSON 映射，每项含 name 和 key，仅在服务端设置 |
-| YUNFAN_OA_URL、YUNFAN_OA_KEY | 只读 OA 接口和主账号凭据 |
-| YF_EMPLOYEE_BINDING | 主账号的 number、name 和密钥摘要 digest，按需配置 |
-| YUNFAN_KB_URL、YUNFAN_KB_KEY | 知识库接口及只读凭据 |
-| AIHUBMIX_API_KEY | 在线模型服务密钥 |
-| YF_PUBLIC_ORIGIN | 可选的桌面登录回调校验地址，未设置时关闭该入口 |
+[参与贡献](CONTRIBUTING.md) · [行为准则](CODE_OF_CONDUCT.md) · [安全反馈](SECURITY.md) · [第三方声明](THIRD_PARTY_NOTICES.md)
 
-请使用 HTTPS 服务，并在部署平台的环境变量中设置凭据。公开源码中的 example.invalid 地址仅作占位，不连接原工作台的专用服务。不要把员工资料、服务密钥或本地配置提交到仓库。在线对话会将消息及相关草稿内容发送给模型服务，请勿输入敏感资料。
-
-## 测试
-
-构建后运行以下命令。浏览器测试需要 Node.js 和已安装的 Google Chrome，使用本地替代服务，不访问生产账号。
-
-```bash
-python -m unittest discover
-npm install
-npm test
-```
-
-## 项目结构
-
-- workspace.html、workspace.css、workspace.js 和 base.css 构成工作台界面。
-- conversation.js 和 identity.js 管理对话、申请及账号状态。
-- knowledge_qa.py、business.py 和 web_agent.py 负责制度匹配、业务校验与工具调用。
-- workspace_api.part 和 office_read.py 提供服务接口与只读数据访问。
-- lab.html 和 lab-chat.js 负责报告编辑器及其对话入口。
-- build_cloud.py 将前端资源嵌入 Flask 服务。部署到 Vercel 时，在干净目录中仅放入构建后的 vercel/api/index.py、vercel/requirements.txt 与 vercel/vercel.json。
+本仓库暂未指定项目许可证。第三方组件遵循各自的许可条款。

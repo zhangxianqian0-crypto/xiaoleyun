@@ -1,0 +1,17 @@
+name: 功能建议
+description: 提出希望改进的办公场景
+title: "[建议] "
+body:
+  - type: textarea
+    id: scenario
+    attributes:
+      label: 你想完成什么任务？
+      description: 请使用虚构示例，避免填写个人或企业敏感信息。
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: 目前的做法和期望结果
+    validations:
+      required: true
