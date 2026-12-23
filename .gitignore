@@ -1,0 +1,17 @@
+.env
+.env.*
+*.env
+*.pem
+*.key
+*.log
+*.db
+*.sqlite*
+*.bak
+__pycache__/
+.DS_Store
+node_modules/
+.venv/
+.vercel/
+vercel/*
+!vercel/vercel.json
+.install/

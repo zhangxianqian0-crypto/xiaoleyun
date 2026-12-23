@@ -1,0 +1,8 @@
+{
+  "name": "xiaoleyun-workbench",
+  "private": true,
+  "scripts": {
+    "test": "node test-routing.cjs && node test-chat-timeout.cjs && node test-lab.cjs && node test-lab-chat.cjs"
+  },
+  "devDependencies": { "playwright-core": "1.66.1" }
+}

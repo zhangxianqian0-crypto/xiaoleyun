@@ -1,0 +1,56 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" type="image/svg+xml" sizes="any" href="__FAVICON__">
+<title>小乐云</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(110deg,#2563eb,#36b8b4 54%,#82d6bf);font:14px/1.6 -apple-system,"PingFang SC",sans-serif;color:#142a47;padding-top:7px;--blue:#2563eb;--line:#e2ebf8}
+#shell{height:calc(100dvh - 7px);background:#f6f9fe;border-radius:18px 18px 0 0;overflow:auto}
+header,.row,nav,button,.tag{display:flex;align-items:center;gap:10px}header{background:white;padding:14px 3vw;border-bottom:1px solid var(--line);gap:24px;flex-wrap:wrap}
+.brand{font-size:17px;font-weight:650;display:flex;align-items:center;gap:11px}.logo{width:36px;height:36px;object-fit:contain}
+nav{gap:6px}button,input,select,textarea{font:inherit;color:inherit;border:1px solid #dbe6f5;border-radius:11px;background:white;padding:8px 13px;min-width:0}button{cursor:pointer;justify-content:center;font-weight:500;transition:.15s;white-space:nowrap}
+button:hover,.active{background:#ecf3ff;color:var(--blue);border-color:#c2d9ff}button:disabled{opacity:.4;cursor:default}nav button,.plain{border-color:transparent;background:transparent}button.primary{background:var(--blue);color:white;border-color:var(--blue);box-shadow:0 4px 12px #2563eb22}button.primary:hover{background:#174bcd}
+.right{margin-left:auto}.muted,small{color:#607592;font-size:13px}.tag{display:inline-flex;font-size:12px;font-weight:500;line-height:1.6;padding:3px 9px;border-radius:18px;white-space:nowrap;color:#2261ce;background:#eaf2ff}
+.orange,.重要,.一般{color:#a7540e;background:#fff1dc}.严重{color:#c33344;background:#ffebed}.green{color:#047c68;background:#ddf8ee}.待研判{background:#f1eaff;color:#7652ca}
+main{width:min(1270px,94%);margin:30px auto 50px}h1,h2,h3,p{margin:0}h1{font-size:25px}h2{font-size:18px}h3{font-size:15px}p{margin:7px 0 12px}svg{flex:none}section,.box{border:1px solid var(--line);border-radius:19px;background:white;box-shadow:0 6px 22px #23447206;overflow:hidden}
+.pad{padding:22px}.wrap{flex-wrap:wrap}.gap{margin-top:18px}.stat{padding:18px 22px;position:relative;background:linear-gradient(118deg,white,var(--t));border:2px solid white;border-radius:20px;box-shadow:0 5px 22px #2244820c}
+.stat strong{display:block;font-size:32px;line-height:1.4;margin-top:6px}.stat svg{position:absolute;right:20px;top:22px;color:var(--c)}.table{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:left}th,td{padding:14px 20px;border-top:1px solid #edf1f8}th{font-size:13px;font-weight:500;color:#566c8b;background:#f7faff}td:first-child{max-width:280px;overflow:hidden;text-overflow:ellipsis}tbody tr:hover{background:#f9fbff}.empty{text-align:center;padding:55px 15px}.empty button{margin:20px auto 0}
+dialog{width:min(510px,95vw);border:none;color:inherit;border-radius:22px;padding:25px;box-shadow:0 16px 100px #162b5533}dialog::backdrop{background:#142a4745;backdrop-filter:blur(4px)}dialog input,textarea{width:100%;margin:9px 0}dialog input{padding:30px 15px;background:#f5f9ff;border:1px dashed #a9c4fe}hr{border:none;border-top:1px solid var(--line);margin:20px 0}#toast{position:fixed;left:50%;bottom:35px;transform:translateX(-50%);background:#183355;color:white;border-radius:13px;padding:12px 20px;z-index:10}
+main.detail{width:96%;margin:16px auto}.split{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;margin-top:14px}.pane{height:calc(100dvh - 202px);min-height:460px;display:flex;flex-direction:column}.bar{padding:12px 17px;border-bottom:1px solid var(--line)}.scroll{overflow:auto;flex:1}.paper{background:#eaf0f9;padding:16px}.sheet{margin:auto;position:relative;background:white;box-shadow:0 5px 18px #20385818}.sheet img{display:block;width:100%}.mark{position:absolute;border:2px solid #fb923c;background:#ffbb331c;border-radius:4px;padding:0}.mark.sel{background:#ffbb3355;outline:3px solid #fcab3844}.issue{border-bottom:1px solid var(--line);padding:14px 18px;overflow-wrap:anywhere}.issue.sel{background:#f6f9ff;box-shadow:inset 3px 0 #2563eb}.issue>button{padding:2px 0;width:100%;text-align:left;justify-content:start;white-space:normal}.issue p{margin:8px 0}.issue textarea{resize:vertical;min-height:62px}.sm{font-size:13px;padding:6px 10px}.blue{color:var(--blue)}.notice{background:#eef5ff;color:#405e85;padding:10px 17px;font-size:13px}.tabs{overflow:auto}.progress{height:8px;border-radius:8px;background:#e7f1ff;overflow:hidden}.progress div{height:100%;background:linear-gradient(90deg,#2563eb,#46c9b0)}
+@media(max-width:940px){.split{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}header{gap:8px}nav{order:3;width:100%}.pane{height:65vh}.pad{padding:14px}.stat svg{display:none}.row{flex-wrap:wrap}}
+
+body.embedded{background:white;padding:0;--line:#dfecff;color:#14273b}
+.embedded #shell{height:100dvh;background:white;border-radius:0;scrollbar-color:#ccdbf2 transparent}
+.embedded header{display:none}
+.embedded main{width:auto;padding:38px clamp(16px,3vw,44px) 32px;margin:0}
+.embedded h1{font-size:clamp(22px,2vw,27px);font-weight:660;letter-spacing:-.02em;line-height:1.4;margin-bottom:6px}
+.embedded .muted,.embedded small{color:#496078}
+.embedded :is(button:not(.mark),select,input:not([type=file])){border-radius:999px;border-color:var(--line)}
+.embedded button.primary,.embedded nav .active{background:#2563eb;color:white;border-color:#2563eb;box-shadow:0 4px 10px #2563eb1a}
+.embedded button.primary:hover,.embedded nav .active:hover{background:#1d4ed8}
+.embedded button.plain,.embedded .issue>button{border-color:transparent}
+.embedded :is(section,.stat){border-radius:18px;border:1px solid var(--line);box-shadow:inset 1px 2px 9px #fff,0 7px 19px #265c8010,0 2px 5px #326f9f06}
+.embedded .stat{background:linear-gradient(130deg,#fff,color-mix(in srgb,var(--t) 65%,white))}
+.embedded .stat svg{width:36px;height:36px;padding:8px;border-radius:50%;background:#ffffffbd}
+.embedded .stats{gap:18px;margin:24px 0}
+.embedded nav{gap:9px}
+.embedded nav button{height:35px;color:#496078;background:#f5f8fe;padding:0 16px}
+.embedded nav button:hover{background:#eaf2ff;color:#2563eb}
+.embedded .subnav{margin:20px 0}
+.embedded .subnav .tag{font-size:12px}
+.embedded .detail{padding:22px 24px 12px}
+.embedded .detail .pane{height:calc(100dvh - 100px)}
+@media(max-width:1120px){.embedded .detail>.row,.embedded section>.row.pad{flex-wrap:wrap}.embedded .detail .pane{height:calc(100dvh - 150px)}.embedded .tabs{gap:4px;padding:10px}.embedded .tabs button{padding:6px 8px}}
+.embedded button.mark{border-radius:4px;border-color:#fb923c}
+.embedded .issue>button{border-radius:5px}
+.embedded :focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+@media(max-width:960px){.embedded nav{order:0;width:auto;flex-wrap:wrap}.embedded .detail{padding:18px 12px}.embedded .detail .pane{height:66vh}}
+</style>
+<div id="shell"><main></main></div>
+<dialog id="dialog"></dialog><div id="toast" hidden></div>
+<script>
+document.body.classList.add('embedded')
+const $=s=>document.querySelector(s),main=$('main'),dlg=$('dialog'),esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;")
+let timer
+function toast(s){$('#toast').textContent=s;$('#toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('#toast').hidden=true,4000)}
+window.onunhandledrejection=e=>toast(e.reason.message)
+/* WORKSPACE */
+</script></html>

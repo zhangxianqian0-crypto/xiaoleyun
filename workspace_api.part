@@ -1,0 +1,256 @@
+import hmac,urllib.request,urllib.parse
+from flask import session,has_request_context
+secret=os.environ.get('YF_AUTH_HASH','')
+app.secret_key=hmac.digest(secret.encode(),b'yunfan-work-v3','sha256') if secret else None
+app.config.update(SESSION_COOKIE_NAME='__Host-yunfan',SESSION_COOKIE_SECURE=True,SESSION_COOKIE_HTTPONLY=True,SESSION_COOKIE_SAMESITE='Strict',PERMANENT_SESSION_LIFETIME=14400,SESSION_REFRESH_EACH_REQUEST=False)
+from datetime import datetime as SessionClock, timedelta as SessionDelta, timezone as SessionZone
+from flask.sessions import SecureCookieSessionInterface
+from itsdangerous import BadSignature
+
+class EmployeeSessions(SecureCookieSessionInterface):
+ remembered=SessionDelta(days=30)
+ def duration(self,app,data):
+  if data.get('remember') is True and data.get('staff_number') and not data.get('owner'):
+   return self.remembered
+  return app.permanent_session_lifetime
+
+ def open_session(self,app,request):
+  signer=self.get_signing_serializer(app)
+  if signer is None:return None
+  cookie=request.cookies.get(self.get_cookie_name(app))
+  if not cookie:return self.session_class()
+  try:
+   data,issued=signer.loads(cookie,max_age=int(self.remembered.total_seconds()),return_timestamp=True)
+  except BadSignature:
+   return self.session_class()
+  if SessionClock.now(SessionZone.utc)>=issued+self.duration(app,data):return self.session_class()
+  return self.session_class(data)
+
+ def get_expiration_time(self,app,session):
+  if session.permanent:return SessionClock.now(SessionZone.utc)+self.duration(app,session)
+
+app.session_interface=EmployeeSessions()
+
+def staff_entry(number):
+ # Optional additional course bindings, only on the server.
+ try:
+  entry=json.loads(os.getenv('YF_STAFF_ACCOUNTS','{}')).get(number,{})
+  if not isinstance(entry,dict) or not entry.get('name') or len(entry.get('key',''))<20:return {}
+  return entry
+ except (TypeError,ValueError,AttributeError):return {}
+
+def staff_tag(number,key):
+ return hmac.new(app.secret_key.encode() if isinstance(app.secret_key,str) else app.secret_key,(number+'|'+key).encode(),'sha256').hexdigest()
+
+def staff_session():
+ if session.get('owner'):return True
+ num=session.get('staff_number')
+ if not num:return False
+ key=employee_key()
+ return bool(key and hmac.compare_digest(session.get('staff_tag',''),staff_tag(num,key)))
+
+def employee_key():
+ from flask import has_request_context
+ num=session.get('staff_number') if has_request_context() else None
+ if num:
+  profile=primary_employee()
+  if not profile or profile['number']!=num:return staff_entry(num).get('key','')
+ return os.environ.get('YUNFAN_OA_KEY','')
+
+def configured_employee():
+ from flask import has_request_context
+ num=session.get('staff_number') if has_request_context() else None
+ primary=primary_employee()
+ if not num or (primary and primary['number']==num):return primary
+ entry=staff_entry(num)
+ return dict(number=num,name=entry['name']) if entry else None
+
+def primary_employee():
+ try:profile=json.loads(os.getenv('YF_EMPLOYEE_BINDING','{}'))
+ except ValueError:return None
+ key=os.getenv('YUNFAN_OA_KEY','')
+ if not key or not isinstance(profile,dict) or not hmac.compare_digest(hashlib.sha256(key.encode()).hexdigest(),str(profile.get('digest',''))):return None
+ if not profile.get('number') or not profile.get('name'):return None
+ return dict(name=profile['name'],number=profile['number'])
+COURSE_BASE='http://course.example.invalid:8001'
+COURSE_READS=(COURSE_BASE+'/api/v1/whoami',COURSE_BASE+'/api/v1/applications')
+def course_allowed():
+ account=primary_employee()
+ return bool(account and os.getenv('YF_COURSE_READONLY_ID')==account['number'] and
+             os.getenv('YUNFAN_OA_URL','').rstrip('/') in (COURSE_BASE,COURSE_BASE+'/mcp',COURSE_BASE+'/api/v1'))
+KB_ROOT='http://course.example.invalid:8002/api/v1'
+def kb_root():
+ return os.getenv('YUNFAN_KB_URL','').rstrip('/').removesuffix('/api/v1')+'/api/v1'
+def kb_course():
+ return course_allowed() and kb_root()==KB_ROOT and bool(os.getenv('YUNFAN_KB_KEY'))
+def capabilities():
+ if not staff_session():return dict(login=False)
+ return dict(scope=staff_tag((configured_employee() or {}).get('number','owner'),'browser')[:24],configured=configured_employee(),oaCourse=course_allowed() and configured_employee()==primary_employee(),kbCourse=kb_course(),oaSecure=os.getenv('YUNFAN_OA_URL','').startswith('https://'),kbSecure=os.getenv('YUNFAN_KB_URL','').startswith('https://'),login=True,ai=bool(os.getenv('AIHUBMIX_API_KEY')),oa=all(os.getenv('YUNFAN_OA_'+k) for k in ('KEY','URL')),kb=all(os.getenv('YUNFAN_KB_'+k) for k in ('KEY','URL')))
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+ def redirect_request(self,*args):return None
+def upstream(url,headers,body=None):
+ secure=urllib.parse.urlsplit(url).scheme=='https'
+ if not secure:
+  shared=getattr(g,'shared_course',False) and sharing_enabled() and url.startswith(COURSE_BASE+'/api/v1/')
+  if body is not None or not course_allowed() or not (shared or staff_session() or (getattr(g,'trial',False) and url.startswith(KB_ROOT+'/'))):
+   raise ValueError('接口必须使用 HTTPS')
+  detail=re.fullmatch(re.escape(COURSE_READS[1])+r'/([A-Z]{2,8}-[0-9]{8}-[0-9]{3,})',url)
+  if (url in COURSE_READS or (detail and detail[1] in getattr(g,'owned_numbers',()))) and configured_employee()==primary_employee():
+   expected={'Authorization':'Bearer '+employee_key()}
+  elif kb_course() and re.fullmatch(re.escape(KB_ROOT)+r'/(?:knowledge-bases|(?:knowledge-bases/[A-Za-z0-9_-]{1,96}/knowledge|chunks/[A-Za-z0-9_-]{1,96})\?page=(?:[1-9][0-9]?|100)&page_size=100)',url):
+   expected={'X-API-Key':os.environ['YUNFAN_KB_KEY']}
+  else:raise ValueError('接口必须使用 HTTPS')
+  if headers!=expected:raise ValueError('凭据不匹配')
+ source='模型服务' if body is not None else ('知识库' if url.startswith(kb_root()+'/') else 'OA 工作台')
+ if source=='OA 工作台':
+  source+=('身份查询' if url.endswith('/whoami') else '单据列表' if url.endswith('/applications') else '单据详情')
+ try:
+  req=urllib.request.Request(url,data=None if body is None else json.dumps(body).encode(),headers=headers)
+  opener=urllib.request.build_opener(NoRedirect,urllib.request.ProxyHandler({})) if not secure else urllib.request.build_opener(NoRedirect)
+  for attempt in range(2):
+   try:
+    remaining=getattr(g,'work_deadline',float('inf'))-time.monotonic() if has_request_context() else float('inf')
+    if remaining<0.5:raise TimeoutError()
+    with opener.open(req,timeout=min(remaining,15 if body is not None else 8)) as response:return json.loads(response.read(4000000))
+   except urllib.error.HTTPError as err:
+    if body is not None or attempt or err.code not in (502,503,504):raise
+   except (OSError,json.JSONDecodeError):
+    if body is not None or attempt:raise
+ except urllib.error.HTTPError as err:
+  raise ValueError(f'{source}请求失败（HTTP {err.code}），请稍后重试。') from None
+ except (OSError,TimeoutError):
+  raise ValueError(f'{source}连接失败或超时，请稍后重试。') from None
+ except Exception:raise ValueError(f'{source}返回的数据无法读取，请稍后重试。') from None
+def slide(lines):
+ from pptx import Presentation
+ from pptx.util import Inches,Pt
+ from pptx.dml.color import RGBColor
+ deck=Presentation()
+ deck.slide_width=Inches(13.333)
+ page=deck.slides.add_slide(deck.slide_layouts[6])
+ def label(text,x,y,size,color,bold=False):
+  p=page.shapes.add_textbox(Inches(x),Inches(y),Inches(11.5),Inches(.55)).text_frame.paragraphs[0]
+  p.text=text;p.font.size=Pt(size);p.font.bold=bold;p.font.name='Microsoft YaHei';p.font.color.rgb=RGBColor.from_string(color)
+ label('小乐云    /    财务分析',.85,.42,14,'2563EB',True)
+ label('差旅费用简报',.85,1.06,32,'14273B',True)
+ for i,line in enumerate(lines[:9]):label(str(line)[:44],.85,2.08+i*.48,20 if not i else 16,'2563EB' if not i else '496078',not i)
+ label('本地申请汇总    ·    不含已撤回的申请，不作为支付凭证',.85,6.8,12,'63758B')
+ buf=io.BytesIO();deck.save(buf);buf.seek(0)
+ return send_file(buf,mimetype='application/vnd.openxmlformats-officedocument.presentationml.presentation',download_name='travel.pptx')
+@app.post('/api/work')
+def work():
+ g.work_deadline=time.monotonic()+24
+ if request.headers.get('X-Yunfan')!='work' or request.headers.get('Sec-Fetch-Site','same-origin')!='same-origin':abort(403)
+ a=request.get_json();op=a.get('op')
+ if op=='status':
+  if not staff_session() and trial_enabled():return trial_status()
+  return capabilities()
+ if op=='ppt':return slide(a.get('lines',[]))
+ if op=='employee_login':
+  if not secret:return jsonify(error='员工登录尚未启用'),503
+  number=str(a.get('number','')).strip().upper()
+  password=str(a.get('password',''))
+  if not re.fullmatch('[A-Z0-9_-]{2,40}',number) or not 1<=len(password)<=256:return jsonify(error='请核对工号和登录凭据'),401
+  primary=primary_employee()
+  is_primary=bool(primary and number==primary['number'])
+  entry={} if is_primary else staff_entry(number)
+  key=os.getenv('YUNFAN_OA_KEY','') if is_primary else entry.get('key','')
+  check=hashlib.sha256(password.encode()).hexdigest()
+  match=hmac.compare_digest(check,hashlib.sha256(key.encode()).hexdigest())
+  if not key or not (match or (is_primary and hmac.compare_digest(check,secret))):
+   return jsonify(error='工号或凭据不匹配，请使用已绑定的本人账号。'),401
+  session.clear()
+  session.permanent=True
+  session.update(remember=a.get("remember") is True,staff_number=number,staff_tag=staff_tag(number,key))
+  return capabilities()
+ if op=='login':
+  if not secret:return jsonify(error='尚未配置管理员登录'),503
+  if not hmac.compare_digest(hashlib.sha256(str(a.get('password','')).encode()).hexdigest(),secret):return jsonify(error='口令不正确'),401
+  session.clear();session.permanent=True;session['owner']=True
+  return capabilities()
+ if not staff_session():
+  if not trial_enabled() or not session.get('trial_id') or op not in ('trial_chat','kb','docs','chunks','shared_oa'):
+   return jsonify(error='请刷新工作台或重新登录'),401
+  if op=='shared_oa':abort(403)
+  g.trial=True
+  if op=='trial_chat':return trial_chat(a)
+ if op=='logout':session.clear();return jsonify(login=False)
+ if op=='detail':
+  no=str(a.get('number',''))
+  if not re.fullmatch(NUMBER,no):abort(400)
+  response=employee_read('oa')
+  if isinstance(response,tuple):return response
+  return jsonify(text=describe(no,response.get_json()['items']))
+ if op=='catalog':
+  today=dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).date()
+  return jsonify(items=[dict(library=lib,title=title,text=body,state=doc_state(lib,title,body,today)) for lib,title,body,_ in load_catalog()])
+ if op=='preload':
+  catalog=load_catalog()
+  return jsonify(documents=len(catalog),chunks=sum(d[3] for d in catalog))
+ if op=='chat' and capabilities()['ai']:return jsonify(run_web_agent(a))
+ if op in ('identity','oa'):return employee_read(op)
+ if op in ('kb','docs','chunks') and (getattr(g,'trial',False) or capabilities()['kb']):
+  base=os.environ['YUNFAN_KB_URL'].rstrip('/').removesuffix('/api/v1')+'/api/v1'
+  ident=a.get('id','')
+  if op!='kb' and not re.fullmatch('[a-zA-Z0-9_-]{1,96}',ident):abort(400)
+  path={'kb':'/knowledge-bases','docs':'/knowledge-bases/'+ident+'/knowledge?page=1&page_size=100','chunks':'/chunks/'+ident+'?page=1&page_size=100'}[op]
+  items=upstream(base+path,{'X-API-Key':os.environ['YUNFAN_KB_KEY']})['data']
+  if op=='chunks':return jsonify(text='\n'.join(x['content'] for x in items))
+  return jsonify(items=[dict(id=x['id'],name=x.get('title') or x.get('name'),doc=op=='docs') for x in items])
+ return jsonify(error='该服务尚未配置'),503
+
+def employee_read(op):
+  if getattr(g,'simulated',None):return simulated_read(op)
+  caps=capabilities()
+  if getattr(g,'shared_course',False) and sharing_enabled():caps=dict(oaSecure=False,oaCourse=True,oa=True)
+  if not (caps['oaSecure'] or caps['oaCourse']) or not caps['oa']:return jsonify(error='请配置 HTTPS OA 连接'),409
+  expected=configured_employee()
+  if not expected:return jsonify(error='OA 身份尚未绑定，请核对连接器配置。'),409
+  base=os.environ['YUNFAN_OA_URL'].rstrip('/').removesuffix('/mcp').removesuffix('/api/v1')
+  auth={'Authorization':'Bearer '+employee_key()}
+  user=upstream(base+'/api/v1/whoami',auth)
+  if not isinstance(user,dict) or user.get('工号')!=expected['number'] or str(user.get('姓名','')).strip()!=expected['name']:
+   return jsonify(error='OA 返回的身份与工作台绑定不一致，已停止读取。'),409
+  def balance(kind):
+   for src in (user.get('假期余额'),user.get('假期余额（天）'),user.get('假期余额(天)'),user):
+    if not isinstance(src,dict):continue
+    for k in (kind,kind+'余额',kind+'剩余','剩余'+kind,kind+'（天）',kind+'余额（天）',kind+'(天)',kind+'余额(天)',kind+'剩余天数',kind+'剩余（天）'):
+     val=src.get(k)
+     if isinstance(val,dict):val=val.get('剩余',val.get('可用',val.get('余额')))
+     if val is not None and re.fullmatch(r'-?[0-9]{1,4}(?:[.][0-9]+)? *天?',str(val).strip()):
+      return str(val).strip().rstrip('天 ').strip()
+   return None
+  if op=='oa':
+   data=upstream(base+'/api/v1/applications',auth)
+   items=data.get('applications') if isinstance(data,dict) else None
+   if not isinstance(items,list) or any(not isinstance(x,dict) or not x.get('application_no') or not x.get('status') for x in items):
+    return jsonify(error='OA 未返回有效的本人审批记录，无法确认单据数量。'),502
+   g.owned_numbers={x['application_no'] for x in items}
+   return jsonify(city=user.get('常驻城市'),department=user.get('部门'),level=user.get('职级'),annual=balance('年假'),comp=balance('调休'),items=[{k:x.get(k) for k in ('application_no','title','status','current_approver','submitted_at','form_code','destination','dates','reimbursed','trip_no','amount')} for x in items])
+  result={key:user[field][:60] for key,field in [('number','工号'),('name','姓名'),('department','部门'),('position','岗位'),('level','职级'),('city','常驻城市')] if isinstance(user.get(field),str)}
+  return jsonify(**result,annual=balance('年假'),comp=balance('调休'))
+
+@app.post('/api/work-entry')
+def desktop_entry():
+ import time
+ from flask import Response
+ origin=request.headers.get('Origin','')
+ issued=request.form.get('issued','')
+ nonce=request.form.get('nonce','')
+ mac=request.form.get('mac','')
+ account=primary_employee()
+ key=os.getenv('YUNFAN_OA_KEY','')
+ if (not os.getenv('YF_PUBLIC_ORIGIN','').startswith('https://') or not secret or not account or len(key)<20 or
+     not re.fullmatch(r'http://127\.0\.0\.1:[0-9]{4,5}',origin) or
+     not re.fullmatch('[0-9]{10}',issued) or abs(time.time()-int(issued))>30 or
+     not re.fullmatch('[a-f0-9]{48}',nonce) or not re.fullmatch('[a-f0-9]{64}',mac)):
+  return '工作台入口已失效，请从本机小乐云重新打开。',403
+ payload='|'.join(['yunfan-work-entry-v1',os.getenv('YF_PUBLIC_ORIGIN','https://workbench.example.invalid'),origin,issued,nonce])
+ if not hmac.compare_digest(mac,hmac.new(key.encode(),payload.encode(),'sha256').hexdigest()):
+  return '未找到绑定的员工账号，请重新登录。',403
+ session.clear()
+ session.permanent=True
+ session.update(remember=True,staff_number=account['number'],staff_tag=staff_tag(account['number'],key))
+ return Response("""<!doctype html><meta charset="utf-8"><title>小乐云</title><script>
+ if('BroadcastChannel' in window)new BroadcastChannel('yf-employee-session').postMessage('login')
+ location.replace('/#chat')</script><a href="/#chat">进入工作台</a>""",mimetype='text/html')
